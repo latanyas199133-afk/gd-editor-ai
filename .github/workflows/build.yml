@@ -1,0 +1,27 @@
+name: Build Android64 Geode mod
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build Geode mod for Android64
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          build-config: Release
+          target: Android64
+
+      - name: Upload .geode package
+        uses: actions/upload-artifact@v4
+        with:
+          name: android64-geode-mod
+          if-no-files-found: error
+          path: |
+            build/**/*.geode
