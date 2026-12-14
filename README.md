@@ -1,12 +1,13 @@
-# GD Editor AI v0.4.0
+# GD Editor AI v0.5.0
 
 Target: Geometry Dash 2.2081, Android64 (Geode 5.11.2 or newer).
 
 ## Features
-- Six in-editor construction patterns: platform, stairs, spike run, pillars, gap jumps, wave corridor.
-- Prompt-based routing to the six patterns, plus one-tap pattern buttons.
+- Seven in-editor construction patterns: platform, stairs, spike run, pillars, gap jumps, wave corridor, and tunnel.
+- Prompt-based routing to supported patterns, plus one-tap pattern buttons.
 - Unsupported prompts are reported instead of silently generating a default platform.
-- Persistent local usage counters for pattern use and total generated objects.
+- Patterns are snapped near the current editor view, including after camera movement.
+- Persistent local usage counters for each pattern and total generated objects, shown in the Stats menu.
 - Fully offline pattern generation; no API token, network access, or cloud model.
 
 This is an offline rule/pattern-based assistant, **not** a self-learning AI. It recognizes pattern keywords; it does not train a model or infer arbitrary instructions. Generated objects can be undone with the editor's Undo action.

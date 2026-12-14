@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0
+- Added a tunnel pattern and prompt aliases for ceiling/tunnel layouts.
+- Spawn patterns around the current editor camera and snap their anchor to the grid.
+- Added a local usage stats panel.
+
 ## v0.4.0
 - Added a prompt field that routes supported descriptions to a construction pattern.
 - Unknown descriptions now show a helpful message rather than defaulting to a platform.

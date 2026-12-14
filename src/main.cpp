@@ -13,7 +13,7 @@ namespace gdai {
     constexpr int SPIKE = 8;
 
     enum class Pattern {
-        Platform, Stairs, SpikeRun, Pillars, GapJumps, WaveCorridor
+        Platform, Stairs, SpikeRun, Pillars, GapJumps, WaveCorridor, Tunnel
     };
 
     static std::string lower(std::string value) {
@@ -28,6 +28,8 @@ namespace gdai {
         auto prompt = lower(raw);
         if (prompt.find("wave") != std::string::npos ||
             prompt.find("corridor") != std::string::npos) return Pattern::WaveCorridor;
+        if (prompt.find("tunnel") != std::string::npos ||
+            prompt.find("ceiling") != std::string::npos) return Pattern::Tunnel;
         if (prompt.find("gap") != std::string::npos ||
             prompt.find("jump") != std::string::npos ||
             prompt.find("landing") != std::string::npos) return Pattern::GapJumps;
@@ -102,20 +104,22 @@ class $modify(GDAIEditorUI, EditorUI) {
         if (auto old = this->getChildByID("gdai-more"_spr)) old->removeFromParent();
         auto panel = CCMenu::create();
         panel->setID("gdai-more"_spr);
-        panel->setPosition({ 110.f, 78.f });
+        panel->setPosition({ 120.f, 70.f });
         panel->setZOrder(10002);
 
-        auto add = [this, panel](char const* text, SEL_MenuHandler callback, float x) {
+        auto add = [this, panel](char const* text, SEL_MenuHandler callback, float x, float y) {
             auto label = CCLabelBMFont::create(text, "bigFont.fnt");
-            label->setScale(.36f);
+            label->setScale(.32f);
             auto button = CCMenuItemSpriteExtra::create(label, this, callback);
-            button->setPosition({ x, 0.f });
+            button->setPosition({ x, y });
             panel->addChild(button);
         };
-        add("PILLARS", menu_selector(GDAIEditorUI::makePillars), 0.f);
-        add("GAPS", menu_selector(GDAIEditorUI::makeGapJumps), 88.f);
-        add("WAVE", menu_selector(GDAIEditorUI::makeWave), 160.f);
-        add("HIDE", menu_selector(GDAIEditorUI::closeMore), 235.f);
+        add("PILLARS", menu_selector(GDAIEditorUI::makePillars), -75.f, 14.f);
+        add("GAPS", menu_selector(GDAIEditorUI::makeGapJumps), 0.f, 14.f);
+        add("WAVE", menu_selector(GDAIEditorUI::makeWave), 70.f, 14.f);
+        add("TUNNEL", menu_selector(GDAIEditorUI::makeTunnel), 150.f, 14.f);
+        add("STATS", menu_selector(GDAIEditorUI::showStats), -35.f, -18.f);
+        add("HIDE", menu_selector(GDAIEditorUI::closeMore), 65.f, -18.f);
         this->addChild(panel, 10002);
     }
 
@@ -143,7 +147,7 @@ class $modify(GDAIEditorUI, EditorUI) {
         panel->addChild(title);
 
         auto hint = CCLabelBMFont::create(
-            "Try: platform, stairs, spikes, pillars, gaps, or wave",
+            "Try: platform, stairs, spikes, pillars, gaps, wave, or tunnel",
             "bigFont.fnt"
         );
         hint->setScale(.28f);
@@ -194,7 +198,7 @@ class $modify(GDAIEditorUI, EditorUI) {
         if (!pattern) {
             FLAlertLayer::create(
                 "GD EDITOR AI",
-                "I could not match that request to a pattern. Try platform, stairs, spikes, pillars, gaps, or wave.",
+                "I could not match that request to a pattern. Try platform, stairs, spikes, pillars, gaps, wave, or tunnel.",
                 "OK"
             )->show();
             return;
@@ -208,11 +212,39 @@ class $modify(GDAIEditorUI, EditorUI) {
     void makePillars(CCObject*) { build(gdai::Pattern::Pillars); }
     void makeGapJumps(CCObject*) { build(gdai::Pattern::GapJumps); }
     void makeWave(CCObject*) { build(gdai::Pattern::WaveCorridor); }
+    void makeTunnel(CCObject*) { build(gdai::Pattern::Tunnel); }
+
+    void showStats(CCObject*) {
+        auto countFor = [](gdai::Pattern pattern) {
+            auto key = std::string("pattern-count-") + std::to_string(static_cast<int>(pattern));
+            return Mod::get()->getSavedValue<int>(key, 0);
+        };
+        auto total = Mod::get()->getSavedValue<int>("total-objects-placed", 0);
+        FLAlertLayer::create(
+            "LOCAL USAGE",
+            fmt::format(
+                "Objects generated: {}\n\nPlatforms: {}  Stairs: {}  Spike runs: {}\nPillars: {}  Gap jumps: {}  Wave: {}  Tunnels: {}",
+                total,
+                countFor(gdai::Pattern::Platform),
+                countFor(gdai::Pattern::Stairs),
+                countFor(gdai::Pattern::SpikeRun),
+                countFor(gdai::Pattern::Pillars),
+                countFor(gdai::Pattern::GapJumps),
+                countFor(gdai::Pattern::WaveCorridor),
+                countFor(gdai::Pattern::Tunnel)
+            ),
+            "OK"
+        )->show();
+    }
 
     void build(gdai::Pattern pattern) {
         auto visible = CCDirector::sharedDirector()->getWinSize();
-        float x0 = visible.width * .5f - 105.f;
-        float y0 = visible.height * .5f - 35.f;
+        auto anchor = m_editorLayer->convertToNodeSpace({
+            visible.width * .5f, visible.height * .5f
+        });
+        anchor = this->getGridSnappedPos(anchor);
+        float x0 = std::max(0.f, anchor.x - 105.f);
+        float y0 = anchor.y - 35.f;
         int placed = 0;
 
         auto put = [this, &placed](int id, float x, float y, float rotation = 0.f) {
@@ -254,6 +286,12 @@ class $modify(GDAIEditorUI, EditorUI) {
                     put(gdai::BLOCK, x0 + i * 30.f, y0 + 90.f + ((i % 2) ? 0.f : 30.f));
                 }
                 break;
+            case gdai::Pattern::Tunnel:
+                for (int i = 0; i < 7; ++i) {
+                    put(gdai::BLOCK, x0 + i * 30.f, y0 - 30.f);
+                    put(gdai::BLOCK, x0 + i * 30.f, y0 + 60.f);
+                }
+                break;
         }
 
         if (placed > 0) {
@@ -280,5 +318,5 @@ class $modify(GDAIEditorUI, EditorUI) {
 };
 
 $on_mod(Loaded) {
-    log::info("GD Editor AI v0.4.0 loaded.");
+    log::info("GD Editor AI v0.5.0 loaded.");
 }
