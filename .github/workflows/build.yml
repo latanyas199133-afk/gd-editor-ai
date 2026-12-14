@@ -17,7 +17,7 @@ jobs:
         with:
           build-config: Release
           target: Android64
-          bindings-ref: 86d05f4f8b548c8aa87e63ad3b2c99fa63fbfedc
+          bindings-ref: 975068022f6164c483907274909ad2f700c6d646
 
       - name: Upload .geode package
         uses: actions/upload-artifact@v4
