@@ -1,6 +1,6 @@
 # GD Editor AI v0.3.0
 
-Target: Geometry Dash 2.2081, Android64 (Geode 6.0.0 or newer).
+Target: Geometry Dash 2.2081, Android64 (Geode 5.11.2 or newer).
 
 ## Features
 - Six in-editor construction patterns: platform, stairs, spike run, pillars, gap jumps, wave corridor.
