@@ -1,9 +1,10 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <Geode/ui/TextInput.hpp>
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string>
-#include <vector>
 
 using namespace geode::prelude;
 
@@ -15,21 +16,6 @@ namespace gdai {
         Platform, Stairs, SpikeRun, Pillars, GapJumps, WaveCorridor
     };
 
-    struct Choice {
-        Pattern pattern;
-        char const* label;
-        char const* help;
-    };
-
-    static std::vector<Choice> const CHOICES = {
-        { Pattern::Platform, "Platform", "A straight seven-block platform." },
-        { Pattern::Stairs, "Stairs", "A six-step rising staircase." },
-        { Pattern::SpikeRun, "Spike run", "A platform with spaced spike hazards." },
-        { Pattern::Pillars, "Pillars", "Alternating low and high block pillars." },
-        { Pattern::GapJumps, "Gap jumps", "Separated landing platforms for jump practice." },
-        { Pattern::WaveCorridor, "Wave corridor", "A simple alternating ceiling/floor corridor." },
-    };
-
     static std::string lower(std::string value) {
         std::transform(value.begin(), value.end(), value.begin(),
             [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -38,25 +24,33 @@ namespace gdai {
 
     // Offline, deterministic instruction-to-pattern routing.
     // This is intentionally transparent; it is not a neural language model.
-    static Pattern interpret(std::string const& raw) {
+    static std::optional<Pattern> interpret(std::string const& raw) {
         auto prompt = lower(raw);
         if (prompt.find("wave") != std::string::npos ||
             prompt.find("corridor") != std::string::npos) return Pattern::WaveCorridor;
         if (prompt.find("gap") != std::string::npos ||
-            prompt.find("jump") != std::string::npos) return Pattern::GapJumps;
+            prompt.find("jump") != std::string::npos ||
+            prompt.find("landing") != std::string::npos) return Pattern::GapJumps;
         if (prompt.find("pillar") != std::string::npos ||
             prompt.find("column") != std::string::npos) return Pattern::Pillars;
         if (prompt.find("spike") != std::string::npos ||
             prompt.find("demon") != std::string::npos ||
+            prompt.find("hazard") != std::string::npos ||
             prompt.find("hard") != std::string::npos) return Pattern::SpikeRun;
         if (prompt.find("stair") != std::string::npos ||
             prompt.find("step") != std::string::npos ||
             prompt.find("rise") != std::string::npos) return Pattern::Stairs;
-        return Pattern::Platform;
+        if (prompt.find("platform") != std::string::npos ||
+            prompt.find("floor") != std::string::npos ||
+            prompt.find("bridge") != std::string::npos ||
+            prompt.find("easy") != std::string::npos) return Pattern::Platform;
+        return std::nullopt;
     }
 }
 
 class $modify(GDAIEditorUI, EditorUI) {
+    geode::TextInput* m_promptInput = nullptr;
+
     bool init(LevelEditorLayer* layer) {
         if (!EditorUI::init(layer)) return false;
 
@@ -78,8 +72,7 @@ class $modify(GDAIEditorUI, EditorUI) {
     }
 
     void openPanel(CCObject*) {
-        auto old = this->getChildByID("gdai-actions"_spr);
-        if (old) old->removeFromParent();
+        closePanel(nullptr);
 
         auto panel = CCMenu::create();
         panel->setID("gdai-actions"_spr);
@@ -94,6 +87,7 @@ class $modify(GDAIEditorUI, EditorUI) {
             panel->addChild(button);
         };
 
+        add("ASK", menu_selector(GDAIEditorUI::openPrompt), -78.f);
         add("PLATFORM", menu_selector(GDAIEditorUI::makePlatform), 0.f);
         add("STAIRS", menu_selector(GDAIEditorUI::makeStairs), 88.f);
         add("SPIKES", menu_selector(GDAIEditorUI::makeSpikeRun), 164.f);
@@ -126,9 +120,84 @@ class $modify(GDAIEditorUI, EditorUI) {
     void closePanel(CCObject*) {
         if (auto n = this->getChildByID("gdai-actions"_spr)) n->removeFromParent();
         if (auto n = this->getChildByID("gdai-more"_spr)) n->removeFromParent();
+        closePrompt(nullptr);
     }
     void closeMore(CCObject*) {
         if (auto n = this->getChildByID("gdai-more"_spr)) n->removeFromParent();
+    }
+
+    void openPrompt(CCObject*) {
+        closePrompt(nullptr);
+
+        auto size = CCDirector::sharedDirector()->getWinSize();
+        auto panel = CCNode::create();
+        panel->setID("gdai-prompt"_spr);
+        panel->setPosition({ size.width * .5f, size.height * .5f });
+        panel->setZOrder(10003);
+
+        auto title = CCLabelBMFont::create("DESCRIBE A PATTERN", "bigFont.fnt");
+        title->setScale(.48f);
+        title->setPosition({ 0.f, 42.f });
+        panel->addChild(title);
+
+        auto hint = CCLabelBMFont::create(
+            "Try: platform, stairs, spikes, pillars, gaps, or wave",
+            "bigFont.fnt"
+        );
+        hint->setScale(.28f);
+        hint->setPosition({ 0.f, 19.f });
+        panel->addChild(hint);
+
+        m_promptInput = geode::TextInput::create(230.f, "Describe the layout");
+        m_promptInput->setID("gdai-prompt-input"_spr);
+        m_promptInput->setCommonFilter(geode::CommonFilter::Any);
+        m_promptInput->setMaxCharCount(80);
+        m_promptInput->setPosition({ 0.f, -8.f });
+        panel->addChild(m_promptInput);
+
+        auto buttons = CCMenu::create();
+        buttons->setPosition({ 0.f, -48.f });
+        panel->addChild(buttons);
+
+        auto addButton = [this, buttons](char const* text, SEL_MenuHandler callback, float x) {
+            auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+            label->setScale(.38f);
+            auto button = CCMenuItemSpriteExtra::create(label, this, callback);
+            button->setPosition({ x, 0.f });
+            buttons->addChild(button);
+        };
+        addButton("GENERATE", menu_selector(GDAIEditorUI::generatePrompt), -58.f);
+        addButton("CANCEL", menu_selector(GDAIEditorUI::closePrompt), 58.f);
+
+        this->addChild(panel, 10003);
+        m_promptInput->focus();
+    }
+
+    void closePrompt(CCObject*) {
+        if (m_promptInput) {
+            m_promptInput->defocus();
+            m_promptInput = nullptr;
+        }
+        if (auto panel = this->getChildByID("gdai-prompt"_spr)) {
+            panel->removeFromParent();
+        }
+    }
+
+    void generatePrompt(CCObject*) {
+        if (!m_promptInput) return;
+        auto prompt = std::string(m_promptInput->getString().c_str());
+        auto pattern = gdai::interpret(prompt);
+        closePrompt(nullptr);
+
+        if (!pattern) {
+            FLAlertLayer::create(
+                "GD EDITOR AI",
+                "I could not match that request to a pattern. Try platform, stairs, spikes, pillars, gaps, or wave.",
+                "OK"
+            )->show();
+            return;
+        }
+        build(*pattern);
     }
 
     void makePlatform(CCObject*) { build(gdai::Pattern::Platform); }
@@ -209,5 +278,5 @@ class $modify(GDAIEditorUI, EditorUI) {
 };
 
 $on_mod(Loaded) {
-    log::info("GD Editor AI v0.3.0 loaded.");
+    log::info("GD Editor AI v0.4.0 loaded.");
 }
