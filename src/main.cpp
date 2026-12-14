@@ -49,7 +49,9 @@ namespace gdai {
 }
 
 class $modify(GDAIEditorUI, EditorUI) {
-    geode::TextInput* m_promptInput = nullptr;
+    struct Fields {
+        geode::TextInput* promptInput = nullptr;
+    };
 
     bool init(LevelEditorLayer* layer) {
         if (!EditorUI::init(layer)) return false;
@@ -148,12 +150,12 @@ class $modify(GDAIEditorUI, EditorUI) {
         hint->setPosition({ 0.f, 19.f });
         panel->addChild(hint);
 
-        m_promptInput = geode::TextInput::create(230.f, "Describe the layout");
-        m_promptInput->setID("gdai-prompt-input"_spr);
-        m_promptInput->setCommonFilter(geode::CommonFilter::Any);
-        m_promptInput->setMaxCharCount(80);
-        m_promptInput->setPosition({ 0.f, -8.f });
-        panel->addChild(m_promptInput);
+        m_fields->promptInput = geode::TextInput::create(230.f, "Describe the layout");
+        m_fields->promptInput->setID("gdai-prompt-input"_spr);
+        m_fields->promptInput->setCommonFilter(geode::CommonFilter::Any);
+        m_fields->promptInput->setMaxCharCount(80);
+        m_fields->promptInput->setPosition({ 0.f, -8.f });
+        panel->addChild(m_fields->promptInput);
 
         auto buttons = CCMenu::create();
         buttons->setPosition({ 0.f, -48.f });
@@ -170,13 +172,13 @@ class $modify(GDAIEditorUI, EditorUI) {
         addButton("CANCEL", menu_selector(GDAIEditorUI::closePrompt), 58.f);
 
         this->addChild(panel, 10003);
-        m_promptInput->focus();
+        m_fields->promptInput->focus();
     }
 
     void closePrompt(CCObject*) {
-        if (m_promptInput) {
-            m_promptInput->defocus();
-            m_promptInput = nullptr;
+        if (m_fields->promptInput) {
+            m_fields->promptInput->defocus();
+            m_fields->promptInput = nullptr;
         }
         if (auto panel = this->getChildByID("gdai-prompt"_spr)) {
             panel->removeFromParent();
@@ -184,8 +186,8 @@ class $modify(GDAIEditorUI, EditorUI) {
     }
 
     void generatePrompt(CCObject*) {
-        if (!m_promptInput) return;
-        auto prompt = std::string(m_promptInput->getString().c_str());
+        if (!m_fields->promptInput) return;
+        auto prompt = std::string(m_fields->promptInput->getString().c_str());
         auto pattern = gdai::interpret(prompt);
         closePrompt(nullptr);
 
